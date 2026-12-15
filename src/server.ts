@@ -4,5 +4,5 @@ import { app } from "./app.js";
 const port = Number(process.env.PORT ?? 3000);
 
 serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`Listening on http://localhost:${info.port}`);
+  console.log(`Listening on http://localhost:${String(info.port)}`);
 });
