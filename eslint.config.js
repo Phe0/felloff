@@ -16,6 +16,6 @@ export default defineConfig(
       },
     },
   },
-  { ignores: ["dist"] },
+  { ignores: ["dist", "coverage"] },
   prettier,
 );
