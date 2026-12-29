@@ -16,6 +16,6 @@ export default defineConfig(
       },
     },
   },
-  { ignores: ["dist", "coverage"] },
+  { ignores: ["dist", "coverage", ".semgrep"] },
   prettier,
 );

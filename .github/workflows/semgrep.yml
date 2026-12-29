@@ -26,12 +26,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test custom rules
+        run: semgrep scan --test --metrics=off --config .semgrep/hono.yml .semgrep/hono.ts
+
       # Findings don't fail the job; they surface as code scanning alerts.
       - run: >-
           semgrep scan
           --config p/typescript
           --config p/jwt
           --config p/nodejs
+          --config .semgrep/hono.yml
+          --exclude .semgrep
           --metrics=off
           --sarif
           --output semgrep.sarif
