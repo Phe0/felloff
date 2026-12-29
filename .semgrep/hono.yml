@@ -1,0 +1,306 @@
+# Taint rules for Hono request input, which CodeQL and the p/* packs miss.
+# Tests: hono.ts. Run: semgrep scan --test --config .semgrep/hono.yml .semgrep/hono.ts
+rules:
+  - id: hono-command-injection
+    mode: taint
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hono request input reaches a shell command or executable name. Use execFile/spawn with a fixed command and an argument array.
+    metadata:
+      category: security
+      cwe: "CWE-78: OS Command Injection"
+    pattern-sources:
+      - patterns:
+          - pattern: $C.req.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(query|queries|param|header|json|text|parseBody|formData|arrayBuffer|blob|valid)$
+      - pattern: $C.req.url
+      - pattern: $C.req.path
+      - pattern: $C.req.raw
+      - patterns:
+          - pattern-inside: |
+              import { ..., getCookie, ... } from "hono/cookie";
+              ...
+          - pattern: getCookie(...)
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern-inside: |
+                      import { ..., $F, ... } from "$M";
+                      ...
+                  - pattern: $F($X, ...)
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          import * as $NS from "$M";
+                          ...
+                      - pattern-inside: |
+                          import $NS from "$M";
+                          ...
+                  - pattern-either:
+                      - pattern: $NS.$F($X, ...)
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(node:)?child_process$
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern-inside: |
+                      import { ..., $F, ... } from "$M";
+                      ...
+                  - pattern: "$F($CMD, $X, {..., shell: true, ...}, ...)"
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          import * as $NS from "$M";
+                          ...
+                      - pattern-inside: |
+                          import $NS from "$M";
+                          ...
+                  - pattern-either:
+                      - pattern: "$NS.$F($CMD, $X, {..., shell: true, ...}, ...)"
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(node:)?child_process$
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(execFile|execFileSync|spawn|spawnSync)$
+          - focus-metavariable: $X
+
+  - id: hono-code-injection
+    mode: taint
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hono request input is evaluated as code.
+    metadata:
+      category: security
+      cwe: "CWE-94: Code Injection"
+    pattern-sources:
+      - patterns:
+          - pattern: $C.req.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(query|queries|param|header|json|text|parseBody|formData|arrayBuffer|blob|valid)$
+      - pattern: $C.req.url
+      - pattern: $C.req.path
+      - pattern: $C.req.raw
+      - patterns:
+          - pattern-inside: |
+              import { ..., getCookie, ... } from "hono/cookie";
+              ...
+          - pattern: getCookie(...)
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: eval($X)
+              - pattern: new Function(..., $X)
+              - pattern: Function(..., $X)
+          - focus-metavariable: $X
+
+  - id: hono-ssrf
+    mode: taint
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hono request input controls an outgoing request URL. Check it against an allowlist, or encodeURIComponent it if it is only a path segment.
+    metadata:
+      category: security
+      cwe: "CWE-918: Server-Side Request Forgery"
+    pattern-sources:
+      - patterns:
+          - pattern: $C.req.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(query|queries|param|header|json|text|parseBody|formData|arrayBuffer|blob|valid)$
+      - pattern: $C.req.url
+      - pattern: $C.req.path
+      - pattern: $C.req.raw
+      - patterns:
+          - pattern-inside: |
+              import { ..., getCookie, ... } from "hono/cookie";
+              ...
+          - pattern: getCookie(...)
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+      - pattern: encodeURIComponent(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($X, ...)
+              - pattern: new Request($X, ...)
+          - focus-metavariable: $X
+
+  - id: hono-path-traversal
+    mode: taint
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hono request input reaches a file path. Map it to a known file, or resolve it and check it stays inside the intended directory.
+    metadata:
+      category: security
+      cwe: "CWE-22: Path Traversal"
+    pattern-sources:
+      - patterns:
+          - pattern: $C.req.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(query|queries|param|header|json|text|parseBody|formData|arrayBuffer|blob|valid)$
+      - pattern: $C.req.url
+      - pattern: $C.req.path
+      - pattern: $C.req.raw
+      - patterns:
+          - pattern-inside: |
+              import { ..., getCookie, ... } from "hono/cookie";
+              ...
+          - pattern: getCookie(...)
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern-inside: |
+                      import { ..., $F, ... } from "$M";
+                      ...
+                  - pattern: $F($X, ...)
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          import * as $NS from "$M";
+                          ...
+                      - pattern-inside: |
+                          import $NS from "$M";
+                          ...
+                  - pattern-either:
+                      - pattern: $NS.$F($X, ...)
+                      - pattern: $NS.promises.$F($X, ...)
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(node:)?fs(/promises)?$
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^([a-zA-Z]+)$
+          - focus-metavariable: $X
+
+  - id: hono-sql-injection
+    mode: taint
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hono request input is built into a raw SQL string. Use bound parameters.
+    metadata:
+      category: security
+      cwe: "CWE-89: SQL Injection"
+    pattern-sources:
+      - patterns:
+          - pattern: $C.req.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(query|queries|param|header|json|text|parseBody|formData|arrayBuffer|blob|valid)$
+      - pattern: $C.req.url
+      - pattern: $C.req.path
+      - pattern: $C.req.raw
+      - patterns:
+          - pattern-inside: |
+              import { ..., getCookie, ... } from "hono/cookie";
+              ...
+          - pattern: getCookie(...)
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.query($X, ...)
+              - pattern: $DB.execute($X, ...)
+              - pattern: $DB.prepare($X, ...)
+              - pattern: $DB.unsafe($X, ...)
+              - pattern: sql.raw($X)
+              - pattern: $DB.$queryRawUnsafe($X, ...)
+              - pattern: $DB.$executeRawUnsafe($X, ...)
+          - pattern-not: $C.req.query(...)
+          - focus-metavariable: $X
+
+  - id: hono-open-redirect
+    mode: taint
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hono request input controls a redirect target. Match it exactly against registered URLs.
+    metadata:
+      category: security
+      cwe: "CWE-601: Open Redirect"
+    pattern-sources:
+      - patterns:
+          - pattern: $C.req.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(query|queries|param|header|json|text|parseBody|formData|arrayBuffer|blob|valid)$
+      - pattern: $C.req.url
+      - pattern: $C.req.path
+      - pattern: $C.req.raw
+      - patterns:
+          - pattern-inside: |
+              import { ..., getCookie, ... } from "hono/cookie";
+              ...
+          - pattern: getCookie(...)
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+      - pattern: encodeURIComponent(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $C.redirect($X, ...)
+          - focus-metavariable: $X
+
+  - id: hono-xss
+    mode: taint
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hono request input is returned as unescaped HTML. Use JSX or the html tagged template from hono/html.
+    metadata:
+      category: security
+      cwe: "CWE-79: Cross-site Scripting"
+    pattern-sources:
+      - patterns:
+          - pattern: $C.req.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(query|queries|param|header|json|text|parseBody|formData|arrayBuffer|blob|valid)$
+      - pattern: $C.req.url
+      - pattern: $C.req.path
+      - pattern: $C.req.raw
+      - patterns:
+          - pattern-inside: |
+              import { ..., getCookie, ... } from "hono/cookie";
+              ...
+          - pattern: getCookie(...)
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+      - pattern: html`...`
+        exact: true # so raw() inside the template is still checked
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $C.html($X, ...)
+              - pattern: raw($X)
+          - focus-metavariable: $X
