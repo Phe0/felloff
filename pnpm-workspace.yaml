@@ -2,6 +2,6 @@ allowBuilds:
   esbuild: true
   lefthook: true
 
-# Minutes. Don't resolve versions published <1 day ago (malicious releases usually caught within hours).
+# Minutes. Don't resolve versions published <3 days ago (malicious releases usually caught within hours).
 # Urgent CVE fix: add a one-off minimumReleaseAgeExclude entry after checking the release, then remove it.
 minimumReleaseAge: 4320

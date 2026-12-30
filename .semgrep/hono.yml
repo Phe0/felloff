@@ -224,6 +224,8 @@ rules:
     pattern-sanitizers:
       - pattern: Number(...)
       - pattern: parseInt(...)
+      - pattern: sql`...`
+        exact: true # so sql.raw() inside the template is still checked
     pattern-sinks:
       - patterns:
           - pattern-either:

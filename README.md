@@ -23,7 +23,7 @@ This is a learning project. It is not production-ready. Do not deploy it to prot
 
 ## Stack
 
-- Node 24 LTS
+- Node 26 LTS
 - TypeScript (strict, ESM)
 - pnpm
 - Hono
@@ -36,7 +36,24 @@ Crypto uses argon2id, jose and node:crypto. No homemade crypto primitives.
 
 ## Getting started
 
-Coming soon.
+Needs Node 26 (see `.nvmrc`), pnpm 12+ and Docker.
+
+```sh
+git clone https://github.com/Phe0/felloff.git
+cd felloff
+pnpm install
+cp .env.example .env
+docker compose up -d --wait # Postgres and Mailpit
+pnpm dev
+```
+
+Check it is running:
+
+```sh
+curl http://localhost:3000/health # {"status":"ok"}
+```
+
+Mailpit, the local test inbox, is at http://localhost:8025. The app does not send email yet.
 
 ## Security
 
