@@ -66,6 +66,12 @@ app.get("/sql", async (c) => {
   await db.query(`SELECT * FROM users WHERE id = '${id}'`);
   // ok: hono-sql-injection
   await db.query("SELECT * FROM users WHERE id = $1", [id]);
+  // ok: hono-sql-injection
+  await db.execute(sql`SELECT * FROM users WHERE id = ${id}`);
+  // ruleid: hono-sql-injection
+  await db.execute(sql.raw(id));
+  // ruleid: hono-sql-injection
+  await db.execute(sql`SELECT * FROM users ORDER BY ${sql.raw(id)}`);
 });
 
 app.get("/redirect", (c) => {
