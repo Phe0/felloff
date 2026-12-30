@@ -1,0 +1,28 @@
+# Local development only. Credentials are not secrets.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: felloff
+      POSTGRES_PASSWORD: felloff
+      POSTGRES_DB: felloff
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      # 18+ keeps data in a versioned subdirectory, so mount the parent, not /data.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the temporary server used during init only listens on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "felloff", "-d", "felloff"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # Web UI
+
+volumes:
+  postgres-data:
